@@ -2,8 +2,6 @@
 
 A local-first filesystem knowledge graph for developers and their agents. One watcher owns a libSQL index per machine. The CLI, terminal dashboard and MCP clients query that index even when offline.
 
-Inspired by [Graphify](https://github.com/Graphify-Labs/graphify). Clique is an independent implementation. It extracts structural relationships and ranks files. It doesn't generate Graphify reports, infer arbitrary relationships with an LLM, or provide a browser visualization.
-
 ## Start locally
 
 Use Node.js 22 or newer and npm. No account, model download or network connection is needed after dependency installation in default mode.
