@@ -24,13 +24,21 @@ export async function serve(g) {
   )
   tool(
     'neighbors',
-    'Incoming and outgoing graph edges for an exact node ID. Follow src or dst for another hop.',
-    { id: z.string().min(1) },
-    (a) => g.neighbors(a.id),
+    'Incoming and outgoing graph edges (extracted and inferred with evidence) for an exact node ID, including entity:* nodes. Filter with includeInferred or minConfidence.',
+    {
+      id: z.string().min(1),
+      includeInferred: z.boolean().optional(),
+      minConfidence: z.number().min(0).max(1).optional(),
+    },
+    (a) =>
+      g.neighbors(a.id, {
+        includeInferred: a.includeInferred ?? true,
+        minConfidence: a.minConfidence ?? 0,
+      }),
   )
   tool(
     'status',
-    'Local and replicated roots, file counts and last watcher activity.',
+    'Local and replicated roots, entity/inferred counts, file counts and last watcher activity.',
     {},
     () => g.status(),
   )

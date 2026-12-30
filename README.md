@@ -11,12 +11,12 @@ git clone https://github.com/fingerskier/clique.git
 cd clique
 npm ci
 npm test
-npm link
+node cli.js install
 clique add .
 clique watch
 ```
 
-Replace the sample directories with existing directories you trust. Without npm link, use `node cli.js` in the checkout. In another terminal try
+Replace the sample directories with existing directories you trust. `node cli.js install` writes a standalone wrapper to `~/.local/bin/clique` (override with `CLIQUE_BIN_DIR` or a target directory argument) pinned to the current Node binary, so `clique` keeps working in directories where version managers like `mise` or `nvm` switch Node versions. Remove it with `clique uninstall`. Without installing, use `node cli.js` in the checkout. In another terminal try
 
 ```sh
 clique status
@@ -30,23 +30,29 @@ Use arrows to select a local root, Space to pause or resume, R to request reconc
 
 | Command | Effect |
 | --- | --- |
-| `add DIR...` | Register or resume canonical local paths |
-| `watch` | Initial scan, live updates, reconciliation every two minutes, optional sync |
-| `request` | Ask the current watcher for a full pass |
-| `scan` / `sync` | One-shot operations with the watcher stopped |
-| `status` / `tui` | Inspect counts, local paths, peers and queued changes |
-| `search QUERY` / `neighbors ID` | Ranked results and one-hop graph traversal as JSON |
-| `mcp` | Read-only stdio tools for an agent |
+| `add [--force] DIR...` | Register or resume canonical local paths (rejects overlapping roots unless `--force`) |
+| `remove TARGET...` | Unregister roots by path, ID or unique name, removing indexed files/edges and queueing sync tombstones |
+| `install [--force] [DIR]` | Install a version-independent `clique` launcher into `~/.local/bin` (or `DIR` / `CLIQUE_BIN_DIR`) |
+| `uninstall [--force] [DIR]` | Remove the installed `clique` launcher |
+| `watch` | Initial scan, live updates, debounced entity/relationship inference, reconciliation every two minutes, optional sync |
+| `request` | Ask the current watcher for a full pass and inference |
+| `scan` / `sync` / `infer [--full]` | One-shot scan, sync, or entity/relationship inference with the watcher stopped |
+| `status` / `tui` | Inspect counts, project names, entities, local paths, peers and queued changes |
+| `search QUERY` | Ranked results as JSON |
+| `neighbors [--extracted-only] [--min-confidence N] ID` | One-hop traversal of extracted and inferred edges (including `entity:*` nodes) with evidence |
+| `entities [QUERY]` | List resolved cross-repository package and symbol entities |
+| `mcp` | Read-only stdio tools (`search`, `neighbors`, `status`) for an agent |
 
 State lives under `~/.clique`. Set `CLIQUE_HOME` consistently across processes to isolate workspaces. A second writer is rejected. Files, outgoing edges and the durable pending queue change in the same local transaction. Pending counts show unsent files even with sync disabled.
 
 ## What gets indexed
 
-- Hidden and ignored paths, Git internals, installed dependencies and build output are included. The running instance skips its own state directory and does not descend through symlinks. Avoid overlapping roots unless you want separate graphs.
+- Hidden and ignored paths, Git internals, installed dependencies and build output are included. The running instance skips its own state directory and does not descend through symlinks. Roots are named `<org>/<repo>` (or `<org>/<repo>/<subpath>` for subdirectories) from their Git `origin` remote when available, falling back to their canonical path otherwise. Overlapping roots are rejected by default (`--force` overrides).
 - Each file has a root-scoped ID and directory membership. JS/TS syntax trees yield definitions, name-based call references and imports. A name match can conflate distinct functions. Relative imports lead to module nodes with candidate files, without compiler-level resolution. Package manifests link providers and dependencies. Markdown supplies headings and local links. Git HEAD and loose refs point to refs and commits. Packed history is not unpacked.
 - Follow a returned file ID with `clique neighbors 'file:ROOT_UUID/path/to/file.ts'`. Follow either endpoint to continue. Line numbers are one-based where available, zero otherwise. Extraction keeps the first occurrence per relationship and target, up to 256 edges and a 40 KB edge budget per file. Neighbor queries return up to 200 stored edges plus resolution candidates.
 - Text extraction covers UTF-8 files up to 512 KiB without NULs. Larger files, symlinks and common sensitive names such as .env, .npmrc and .git/config receive metadata only. Small binaries also get a digest. These heuristics cannot guarantee secret detection. Errors go to stderr. An unreadable file can retain its previous record until a successful scan.
-- Exact name, package and topic hits rank first, followed by path matches and cosine similarity. Project files win ties on structural and path hits against common artifacts. Vector scoring scans matching vectors locally. The initial scan and memory use grow with the tree, particularly node_modules. On Linux, check inotify limits if the watcher reports ENOSPC.
+- Files are classified by path role (`source`, `dependency`, `generated`, `vcs`) and extension type. Local deterministic entity resolution links unambiguous `source` packages (`entity:package:<name>`) and exported symbols (`entity:symbol:<pkg>#<name>`) across repositories while ignoring `node_modules` copies and leaving multi-project collisions unresolved.
+- Typed inferred relationships (`uses_package`, `uses_entity`, `implements`, `extends`, `documents`, `related_to`) are stored separately from extracted facts with `confidence`, `method`, `version` and inspectable `evidence` (`file`, `line`, `reason`). Semantic embedding links (`documents` / `related_to`) run incrementally on `source` files when a learned embedding model is configured, deduplicating identical checkouts by `(project, path, hash)`. Filter or exclude inferred edges via `neighbors --extracted-only` / `--min-confidence` (or `includeInferred` / `minConfidence` in MCP).
 
 ## Semantic search
 
@@ -105,7 +111,7 @@ Add the following entry to a client that supports stdio. Use absolute paths and 
 }
 ```
 
-The tools are `search({query, limit?})`, `neighbors({id})` and `status({})`. Only connect trusted clients. They can see local root paths and indexed metadata. Treat file-derived labels as untrusted data.
+The tools are `search({query, limit?})`, `neighbors({id, includeInferred?, minConfidence?})` and `status({})`. Only connect trusted clients. They can see local root paths and indexed metadata. Treat file-derived labels as untrusted data.
 
 ## Testing
 

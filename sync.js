@@ -1,4 +1,5 @@
 import { createClient } from '@libsql/client'
+import { infer } from './infer.js'
 
 // One writer per root UUID. REPLACE allocates a fresh sequence number,
 // so slow peers need only the newest snapshot (including tombstones).
@@ -32,13 +33,19 @@ export async function sync(g, url = process.env.TURSO_DATABASE_URL) {
     const mine = new Set(g.rows('select id from roots').map((r) => r.id))
     g.atomic(() => {
       for (const { seq, id, payload } of rows) {
-        if (!mine.has(id.slice(5).split('/')[0]))
+        if (id.startsWith('root:')) {
+          const rid = id.slice(5)
+          if (!mine.has(rid)) g.applyPeerRoot(rid, JSON.parse(payload))
+        } else if (!mine.has(id.slice(5).split('/')[0])) {
           g.apply(id, JSON.parse(payload), false)
+        }
         g.set('cursor', seq)
       }
       g.set('sync', new Date().toISOString())
     })
-    return batch.length === 32 || rows.length === 32
+    const more = batch.length === 32 || rows.length === 32
+    if (!more && g.rows('select 1 from dirty_infer limit 1').length) infer(g)
+    return more
   } finally {
     client.close()
   }

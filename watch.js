@@ -1,15 +1,12 @@
 import Database from 'libsql'
 import chokidar from 'chokidar'
-import { join, relative, sep, isAbsolute, resolve } from 'node:path'
+import { join, relative, sep, resolve } from 'node:path'
 import { lstat, readdir, realpath } from 'node:fs/promises'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { extract, model } from './extract.js'
+import { extract, getModel } from './extract.js'
+import { inside } from './graph.js'
+import { infer } from './infer.js'
 import { sync } from './sync.js'
-
-const inside = (base, p) => {
-  const r = relative(base, p)
-  return !isAbsolute(r) && r !== '..' && !r.startsWith('..' + sep)
-}
 export async function writer(g, fn) {
   const lock = new Database(join(g.home, 'writer.db'))
   try {
@@ -42,17 +39,24 @@ export async function scan(g, root, changes = null, signal) {
           .rows('select id,stamp from files where root=?', root.id)
           .map((r) => [r.id, r.stamp]),
       )
-  let complete = true
+  let complete = true,
+    removed = false
+  const tracked = g.rows('select 1 from roots where id=?', root.id).length > 0
   const batch = []
   function flush() {
     if (!batch.length) return
     g.atomic(() => {
+      if (tracked && !g.rows('select 1 from roots where id=?', root.id).length) {
+        removed = true
+        return
+      }
       for (const [id, file] of batch) g.apply(id, file)
     })
     batch.length = 0
   }
   async function visit(p) {
-    if (signal?.aborted || inside(g.home, p) || !inside(base, p)) return
+    if (signal?.aborted || removed || inside(g.home, p) || !inside(base, p))
+      return
     const name = relative(base, p).split(sep).join('/')
     const id = 'file:' + root.id + '/' + name
     let st
@@ -88,7 +92,7 @@ export async function scan(g, root, changes = null, signal) {
       ? old.get(id)
       : g.rows('select stamp from files where id=?', id)[0]?.stamp
     old?.delete(id)
-    const stamp = [st.size, st.mtimeMs, st.ctimeMs, model, '2'].join('/')
+    const stamp = [st.size, st.mtimeMs, st.ctimeMs, getModel(), '3'].join('/')
     if (stamp === prev) return
     try {
       if (changes && (await realpath(resolve(p, '..'))) !== resolve(p, '..'))
@@ -104,7 +108,12 @@ export async function scan(g, root, changes = null, signal) {
     for (const p of changes) await visit(p)
   } else {
     await visit(base)
-    if (complete && !signal?.aborted && (await realpath(base)) === base)
+    if (
+      complete &&
+      !signal?.aborted &&
+      !removed &&
+      (await realpath(base)) === base
+    )
       for (const id of old.keys()) {
         batch.push([id, null])
         if (batch.length >= 64) flush()
@@ -116,7 +125,8 @@ export async function scan(g, root, changes = null, signal) {
 export async function watch(g, signal) {
   const live = new Map()
   let full = 0,
-    nextSync = 0
+    nextSync = 0,
+    inferAt = 0
   try {
     while (!signal.aborted) {
       const roots = g.rows('select * from roots where active=1')
@@ -130,7 +140,9 @@ export async function watch(g, signal) {
       if (requested) {
         g.set('request', '')
         nextSync = 0
+        inferAt = Date.now()
       }
+      let scanned = false
       for (const root of roots) {
         if (signal.aborted) break
         let s = live.get(root.id)
@@ -156,11 +168,30 @@ export async function watch(g, signal) {
         g.set('watcher', 'scanning ' + root.path)
         try {
           await scan(g, root, changes, signal)
+          scanned = true
         } catch (e) {
           report(e)
         }
       }
       if (all) full = Date.now() + 120000
+      if (scanned) {
+        const hasDirty = g.rows('select 1 from dirty_infer limit 1').length > 0
+        if (hasDirty) inferAt = requested ? Date.now() : Date.now() + 1000
+      } else if (
+        !inferAt &&
+        g.rows('select 1 from dirty_infer limit 1').length > 0
+      ) {
+        inferAt = Date.now() + 1000
+      }
+      if (inferAt && Date.now() >= inferAt && !signal.aborted) {
+        inferAt = 0
+        g.set('watcher', 'inferring')
+        try {
+          infer(g)
+        } catch (e) {
+          report(e)
+        }
+      }
       if (
         process.env.TURSO_DATABASE_URL &&
         Date.now() >= nextSync &&
