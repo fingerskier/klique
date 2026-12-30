@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { emitKeypressEvents } from 'node:readline'
+import { spawn } from 'node:child_process'
 import { open } from './graph.js'
 import { infer } from './infer.js'
 import { scan, watch, writer } from './watch.js'
@@ -33,7 +34,7 @@ function tui() {
     index = Math.min(Math.max(index, 0), Math.max(0, roots.length - 1))
     console.clear()
     console.log(
-      'CLIQUE   /   ' + state.model + '   /   ' + state.pending + ' pending',
+      'KLIQUE   /   ' + state.model + '   /   ' + state.pending + ' pending',
     )
     console.log(
       'Watcher',
@@ -109,7 +110,7 @@ try {
       print(res)
       if (!res.onPath)
         console.error(
-          `Add ${res.path.replace(/\/clique$/, '')} to your PATH to run clique directly.`,
+          `Add ${res.path.replace(/\/klique$/, '')} to your PATH to run klique directly.`,
         )
       if (res.shadowedBy)
         console.error(
@@ -190,12 +191,60 @@ try {
     case 'tui':
       tui()
       break
+    case 'gui':
+    case 'ui': {
+      let port = Number(process.env.KLIQUE_UI_PORT || 4173)
+      let host = '127.0.0.1'
+      let openBrowser = process.stdout.isTTY
+      for (let i = 0; i < args.length; i++) {
+        const a = args[i]
+        if ((a === '--port' || a === '-p') && args[i + 1] !== undefined) {
+          port = Number(args[++i])
+          if (!Number.isInteger(port) || port < 0 || port > 65535)
+            throw Error('Invalid --port value')
+        } else if (a === '--host' && args[i + 1] !== undefined) {
+          host = args[++i]
+        } else if (a === '--no-open') {
+          openBrowser = false
+        } else if (a === '--open') {
+          openBrowser = true
+        }
+      }
+      const { serveUi } = await import('./ui.js')
+      const controller = new AbortController()
+      for (const sig of ['SIGINT', 'SIGTERM'])
+        process.once(sig, () => controller.abort())
+      const { server, url } = await serveUi(g(), {
+        host,
+        port,
+        signal: controller.signal,
+      })
+      console.log(`Klique UI listening on ${url}`)
+      if (openBrowser) {
+        const opener =
+          process.platform === 'darwin'
+            ? 'open'
+            : process.platform === 'win32'
+              ? 'cmd'
+              : 'xdg-open'
+        const openerArgs =
+          process.platform === 'win32' ? ['/c', 'start', '', url] : [url]
+        const child = spawn(opener, openerArgs, {
+          detached: true,
+          stdio: 'ignore',
+        })
+        child.on('error', () => {})
+        child.unref()
+      }
+      await new Promise((r) => server.once('close', r))
+      break
+    }
     case 'mcp':
       await (await import('./mcp.js')).serve(g())
       break
     default:
       console.log(
-        'clique add [--force] DIR... | remove TARGET... | install [--force] [DIR] | uninstall [--force] [DIR] | watch | scan | infer [--full] | request | sync | status | tui | search QUERY | neighbors [--extracted-only] [--min-confidence N] ID | entities [QUERY] | mcp',
+        'klique add [--force] DIR... | remove TARGET... | install [--force] [DIR] | uninstall [--force] [DIR] | watch | scan | infer [--full] | request | sync | status | tui | gui [--port PORT] [--host HOST] [--no-open] | search QUERY | neighbors [--extracted-only] [--min-confidence N] ID | entities [QUERY] | mcp',
       )
       if (cmd !== 'help' && cmd !== '--help') process.exitCode = 1
   }

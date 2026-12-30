@@ -20,10 +20,11 @@ import { infer } from '../infer.js'
 import { scan, watch, writer } from '../watch.js'
 import { sync } from '../sync.js'
 import { install, uninstall } from '../install.js'
+import { serveUi } from '../ui.js'
 
 delete process.env.TURSO_DATABASE_URL
 function setup(t) {
-  const tmp = mkdtempSync(join(tmpdir(), 'clique-'))
+  const tmp = mkdtempSync(join(tmpdir(), 'klique-'))
   const base = join(tmp, 'repo')
   const a = open(join(tmp, 'a')),
     b = open(join(tmp, 'b'))
@@ -151,7 +152,7 @@ test('stdio MCP handshake and queries against an open database', async (t) => {
     new StdioClientTransport({
       command: process.execPath,
       args: [resolve('cli.js'), 'mcp'],
-      env: { CLIQUE_HOME: a.home },
+      env: { KLIQUE_HOME: a.home },
     }),
   )
   try {
@@ -173,9 +174,9 @@ test('stdio MCP handshake and queries against an open database', async (t) => {
   }
 })
 
-test('project calls rank above dependency matches and Clique storage stays out of the graph', async (t) => {
+test('project calls rank above dependency matches and Klique storage stays out of the graph', async (t) => {
   const { a, put, root, id, base } = setup(t)
-  const nested = open(join(base, '.clique'))
+  const nested = open(join(base, '.klique'))
   try {
     put('app.ts', 'service.pedal()')
     put('node_modules/lib/app.ts', 'service.pedal()')
@@ -189,8 +190,8 @@ test('project calls rank above dependency matches and Clique storage stays out o
 })
 
 test('Ollama request and float encoding with a stub endpoint', async (t) => {
-  const old = process.env.CLIQUE_MODEL
-  process.env.CLIQUE_MODEL = 'test-embed'
+  const old = process.env.KLIQUE_MODEL
+  process.env.KLIQUE_MODEL = 'test-embed'
   try {
     const { embed } = await import('../extract.js?mock')
     t.mock.method(globalThis, 'fetch', async (url, req) => {
@@ -206,15 +207,15 @@ test('Ollama request and float encoding with a stub endpoint', async (t) => {
       Buffer.from(new Float32Array([0.25, 0.75]).buffer),
     )
   } finally {
-    if (old === undefined) delete process.env.CLIQUE_MODEL
-    else process.env.CLIQUE_MODEL = old
+    if (old === undefined) delete process.env.KLIQUE_MODEL
+    else process.env.KLIQUE_MODEL = old
   }
 })
 
 test('git project naming handles remotes, subdirs, non-repos and legacy DB migration', (t) => {
   assert.equal(
-    parseGitRemote('https://github.com/fingerskier/clique.git'),
-    'fingerskier/clique',
+    parseGitRemote('https://github.com/fingerskier/klique.git'),
+    'fingerskier/klique',
   )
   assert.equal(
     parseGitRemote('git@github.com:osteostrong/touchstone_api.git'),
@@ -227,7 +228,7 @@ test('git project naming handles remotes, subdirs, non-repos and legacy DB migra
   assert.equal(parseGitRemote('file:///tmp/local-repo'), null)
   assert.equal(parseGitRemote('/tmp/local-repo'), null)
 
-  const tmp = mkdtempSync(join(tmpdir(), 'clique-name-'))
+  const tmp = mkdtempSync(join(tmpdir(), 'klique-name-'))
   t.after(() => rmSync(tmp, { recursive: true, force: true }))
 
   const repo = join(tmp, 'widget')
@@ -311,7 +312,7 @@ test('add rejects overlapping roots unless forced and remove cleans up files, ed
 })
 
 test('remove works by unique name and deleted path, and rejects ambiguous names', (t) => {
-  const tmp = mkdtempSync(join(tmpdir(), 'clique-rm-'))
+  const tmp = mkdtempSync(join(tmpdir(), 'klique-rm-'))
   t.after(() => rmSync(tmp, { recursive: true, force: true }))
   const g = open(join(tmp, 'home'))
   t.after(() => g.db.close())
@@ -349,7 +350,7 @@ test('remove works by unique name and deleted path, and rejects ambiguous names'
 })
 
 test('install and uninstall manage a standalone launcher safely', (t) => {
-  const tmp = mkdtempSync(join(tmpdir(), 'clique-bin-'))
+  const tmp = mkdtempSync(join(tmpdir(), 'klique-bin-'))
   t.after(() => rmSync(tmp, { recursive: true, force: true }))
   const binDir = join(tmp, 'bin')
   const home = join(tmp, 'home')
@@ -361,11 +362,11 @@ test('install and uninstall manage a standalone launcher safely', (t) => {
   // Launcher executes even with a stripped PATH (no mise/node on PATH)
   const out = execFileSync(res.path, ['status'], {
     encoding: 'utf8',
-    env: { PATH: '/usr/bin:/bin', CLIQUE_HOME: home },
+    env: { PATH: '/usr/bin:/bin', KLIQUE_HOME: home },
   })
   assert.deepEqual(JSON.parse(out).roots, [])
 
-  // Re-install over clique-managed launcher succeeds
+  // Re-install over klique-managed launcher succeeds
   assert.equal(install({ binDir }).installed, true)
 
   // Uninstall removes it and is idempotent
@@ -419,7 +420,7 @@ function writeRel(base, rel, data) {
 }
 
 test('GH#1 AT1: resolves exported package/symbols across repos despite installed copy, keeps unrelated symbols separate, leaves ambiguous packages unresolved', async (t) => {
-  const tmp = mkdtempSync(join(tmpdir(), 'clique-gh1-at1-'))
+  const tmp = mkdtempSync(join(tmpdir(), 'klique-gh1-at1-'))
   t.after(() => rmSync(tmp, { recursive: true, force: true }))
   const g = open(join(tmp, 'home'))
   t.after(() => g.db.close())
@@ -577,11 +578,11 @@ test('GH#1 AT1: resolves exported package/symbols across repos despite installed
 })
 
 test('GH#1 AT2: links doc and implementation with different terminology via embeddings, supports confidence filtering and extracted-only via CLI/MCP', async (t) => {
-  const oldModel = process.env.CLIQUE_MODEL
-  process.env.CLIQUE_MODEL = 'semantic-test'
+  const oldModel = process.env.KLIQUE_MODEL
+  process.env.KLIQUE_MODEL = 'semantic-test'
   t.after(() => {
-    if (oldModel === undefined) delete process.env.CLIQUE_MODEL
-    else process.env.CLIQUE_MODEL = oldModel
+    if (oldModel === undefined) delete process.env.KLIQUE_MODEL
+    else process.env.KLIQUE_MODEL = oldModel
   })
 
   // Stub Ollama embeddings: onboarding doc & signup code share semantic space despite different terms
@@ -647,7 +648,7 @@ test('GH#1 AT2: links doc and implementation with different terminology via embe
     new StdioClientTransport({
       command: process.execPath,
       args: [resolve('cli.js'), 'mcp'],
-      env: { CLIQUE_HOME: a.home, CLIQUE_MODEL: 'semantic-test' },
+      env: { KLIQUE_HOME: a.home, KLIQUE_MODEL: 'semantic-test' },
     }),
   )
   t.after(() => client.close())
@@ -670,11 +671,11 @@ test('GH#1 AT2: links doc and implementation with different terminology via embe
 })
 
 test('GH#1 AT3 & AT4: removing/editing evidence retracts or downgrades inferences on both machines after sync, and reindexing unchanged fixtures is deterministic', async (t) => {
-  const oldModel = process.env.CLIQUE_MODEL
-  process.env.CLIQUE_MODEL = 'sync-embed'
+  const oldModel = process.env.KLIQUE_MODEL
+  process.env.KLIQUE_MODEL = 'sync-embed'
   t.after(() => {
-    if (oldModel === undefined) delete process.env.CLIQUE_MODEL
-    else process.env.CLIQUE_MODEL = oldModel
+    if (oldModel === undefined) delete process.env.KLIQUE_MODEL
+    else process.env.KLIQUE_MODEL = oldModel
   })
 
   t.mock.method(globalThis, 'fetch', async (_url, req) => {
@@ -686,7 +687,7 @@ test('GH#1 AT3 & AT4: removing/editing evidence retracts or downgrades inference
     return Response.json({ embeddings: [vec] })
   })
 
-  const tmp = mkdtempSync(join(tmpdir(), 'clique-gh1-sync-'))
+  const tmp = mkdtempSync(join(tmpdir(), 'klique-gh1-sync-'))
   t.after(() => rmSync(tmp, { recursive: true, force: true }))
   const url = 'file:' + join(tmp, 'hub.db')
   const a = open(join(tmp, 'machine-a'))
@@ -812,4 +813,181 @@ test('GH#1 AT3 & AT4: removing/editing evidence retracts or downgrades inference
     b.neighbors('entity:symbol:@acme/engine#engineCore').length,
     0,
   )
+})
+
+test('UI server supports project CRUD, same-origin protection, two-level graph APIs and evidence inspection', async (t) => {
+  const tmp = mkdtempSync(join(tmpdir(), 'klique-ui-'))
+  t.after(() => rmSync(tmp, { recursive: true, force: true }))
+  const g = open(join(tmp, 'home'))
+  t.after(() => g.db.close())
+
+  const repoA = join(tmp, 'pkg-a')
+  const repoB = join(tmp, 'app-b')
+  initGitRepo(repoA, 'git@github.com:acme/pkg-a.git')
+  initGitRepo(repoB, 'git@github.com:acme/app-b.git')
+
+  writeRel(
+    repoA,
+    'package.json',
+    JSON.stringify({ name: '@acme/lib', version: '1.0.0' }),
+  )
+  writeRel(
+    repoA,
+    'src/index.ts',
+    'export interface Runner { run(): void }\nexport function start() {}\n',
+  )
+  writeRel(repoA, 'README.md', '# Lib\nSee [index](src/index.ts) and `start`.\n')
+
+  writeRel(
+    repoB,
+    'package.json',
+    JSON.stringify({ name: 'app-b', dependencies: { '@acme/lib': '^1.0.0' } }),
+  )
+  writeRel(
+    repoB,
+    'src/main.ts',
+    "import { Runner, start } from '@acme/lib'\nexport class AppRunner implements Runner { run() { start() } }\n",
+  )
+
+  const { server, url } = await serveUi(g, { port: 0 })
+  t.after(() => server.close())
+
+  // Static UI assets served cleanly
+  for (const [p, ct] of [
+    ['/', 'text/html'],
+    ['/app.js', 'text/javascript'],
+    ['/style.css', 'text/css'],
+  ]) {
+    const res = await fetch(url + p)
+    assert.equal(res.status, 200)
+    assert.ok(res.headers.get('content-type').includes(ct))
+  }
+
+  // Cross-origin mutating requests are rejected
+  const csrf = await fetch(url + '/api/roots', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      origin: 'https://evil.example',
+    },
+    body: JSON.stringify({ path: repoA }),
+  })
+  assert.equal(csrf.status, 403)
+
+  // Browse directory endpoint works and detects git repos
+  const browse = await (
+    await fetch(url + '/api/browse?path=' + encodeURIComponent(tmp))
+  ).json()
+  assert.ok(browse.dirs.some((d) => d.name === 'pkg-a' && d.isGit))
+
+  // Project CRUD: add both repos, verify overlap rejection, scan + infer
+  const addA = await fetch(url + '/api/roots', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ path: repoA }),
+  })
+  assert.equal(addA.status, 201)
+  const addB = await fetch(url + '/api/roots', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ path: repoB }),
+  })
+  assert.equal(addB.status, 201)
+  const overlap = await fetch(url + '/api/roots', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ path: join(repoA, 'src') }),
+  })
+  assert.equal(overlap.status, 400)
+
+  for (const root of g.rows('select * from roots where active=1'))
+    await scan(g, root)
+  const infRes = await (
+    await fetch(url + '/api/infer', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ full: true }),
+    })
+  ).json()
+  assert.ok(infRes.entities >= 3)
+  assert.ok(infRes.inferred >= 4)
+
+  // Level 1: high-level projects graph with aggregated cross-project edges
+  const overview = await (await fetch(url + '/api/graph/projects')).json()
+  assert.equal(overview.level, 'projects')
+  assert.equal(overview.nodes.length, 2)
+  assert.ok(
+    overview.edges.some(
+      (e) =>
+        e.srcProject === 'acme/app-b' &&
+        e.dstProject === 'acme/pkg-a' &&
+        e.rel === 'implements',
+    ),
+  )
+
+  // Level 2: zoom into acme/pkg-a entity & file graph with color classifications
+  const projGraph = await (
+    await fetch(
+      url + '/api/graph/project/' + encodeURIComponent('acme/pkg-a'),
+    )
+  ).json()
+  assert.equal(projGraph.level, 'project')
+  assert.ok(projGraph.nodes.some((n) => n.nodeType === 'entity-package'))
+  assert.ok(projGraph.nodes.some((n) => n.nodeType === 'entity-symbol'))
+  assert.ok(projGraph.nodes.some((n) => n.nodeType === 'file-code'))
+  assert.ok(projGraph.nodes.some((n) => n.nodeType === 'file-doc'))
+  assert.ok(projGraph.nodes.some((n) => n.nodeType === 'file-manifest'))
+  assert.ok(projGraph.nodes.some((n) => n.external && n.project === 'acme/app-b'))
+  assert.ok(
+    projGraph.edges.some(
+      (e) => e.origin === 'inferred' && e.rel === 'implements' && e.evidence.length >= 2,
+    ),
+  )
+
+  // Extracted-only filter omits inferred edges
+  const extractedGraph = await (
+    await fetch(
+      url +
+        '/api/graph/project/' +
+        encodeURIComponent('acme/pkg-a') +
+        '?includeInferred=0',
+    )
+  ).json()
+  assert.equal(
+    extractedGraph.edges.some((e) => e.origin === 'inferred'),
+    false,
+  )
+
+  // Neighbors & search endpoints work
+  const neigh = await (
+    await fetch(
+      url +
+        '/api/neighbors?id=' +
+        encodeURIComponent('entity:package:@acme/lib'),
+    )
+  ).json()
+  assert.ok(neigh.edges.length >= 2)
+  const search = await (
+    await fetch(url + '/api/search?q=' + encodeURIComponent('Runner'))
+  ).json()
+  assert.ok(search.length >= 1)
+
+  // Project CRUD: pause, resume, delete
+  const rootB = g.status().roots.find((r) => r.name === 'acme/app-b')
+  const pauseRes = await (
+    await fetch(url + '/api/roots/' + encodeURIComponent(rootB.id), {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ active: false }),
+    })
+  ).json()
+  assert.equal(pauseRes.roots.find((r) => r.id === rootB.id).active, 0)
+
+  const delRes = await (
+    await fetch(url + '/api/roots/' + encodeURIComponent(rootB.id), {
+      method: 'DELETE',
+    })
+  ).json()
+  assert.equal(delRes.removed.id, rootB.id)
+  assert.equal(delRes.status.roots.length, 1)
 })

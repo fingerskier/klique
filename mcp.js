@@ -3,7 +3,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod'
 
 export async function serve(g) {
-  const server = new McpServer({ name: 'clique', version: '0.1.0' })
+  const server = new McpServer({ name: 'klique', version: '0.1.0' })
   function tool(name, description, inputSchema, fn) {
     server.registerTool(
       name,

@@ -73,7 +73,7 @@ export function rootName(dir) {
 }
 
 export function open(
-  folder = process.env.CLIQUE_HOME || join(homedir(), '.clique'),
+  folder = process.env.KLIQUE_HOME || join(homedir(), '.klique'),
 ) {
   mkdirSync(resolve(folder), { recursive: true, mode: 0o700 })
   const home = realpathSync(folder)

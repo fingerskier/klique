@@ -6,7 +6,7 @@ import { constants } from 'node:fs'
 import { createHash } from 'node:crypto'
 
 export const getModel = () =>
-  process.env.CLIQUE_MODEL ? 'ollama:' + process.env.CLIQUE_MODEL : 'hash-v1'
+  process.env.KLIQUE_MODEL ? 'ollama:' + process.env.KLIQUE_MODEL : 'hash-v1'
 export const model = getModel()
 export async function embed(input) {
   const active = getModel()

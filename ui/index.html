@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Klique — Knowledge Graph</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand-group">
+        <div class="brand">
+          <span class="brand-mark"></span>
+          <span>KLIQUE</span>
+        </div>
+        <nav class="breadcrumb" id="breadcrumb"></nav>
+      </div>
+
+      <div class="search-wrap">
+        <input
+          id="searchInput"
+          type="search"
+          placeholder="Search files, symbols, packages, topics…"
+          autocomplete="off"
+        />
+        <div class="search-results hidden" id="searchResults"></div>
+      </div>
+
+      <div class="topbar-actions">
+        <span class="pill" id="modelPill" title="Active embedding model">—</span>
+        <span class="pill" id="watcherPill" title="Watcher status">watcher</span>
+        <button class="btn" id="inferBtn" title="Trigger scan &amp; inference">
+          Sync &amp; Infer
+        </button>
+        <button class="btn btn-primary" id="addProjectBtn">+ Add Project</button>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <aside class="sidebar">
+        <section class="panel">
+          <div class="panel-header">
+            <h2>Projects</h2>
+            <span class="count-badge" id="projectCount">0</span>
+          </div>
+          <div class="project-list" id="projectList"></div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-header">
+            <h2>Graph Filters</h2>
+          </div>
+          <div class="filter-controls">
+            <label class="toggle-row">
+              <input type="checkbox" id="toggleInferred" checked />
+              <span>Include inferred links</span>
+            </label>
+            <label class="range-row">
+              <div class="range-label">
+                <span>Min confidence</span>
+                <span id="confidenceVal">0.00</span>
+              </div>
+              <input
+                type="range"
+                id="minConfidence"
+                min="0"
+                max="1"
+                step="0.05"
+                value="0"
+              />
+            </label>
+            <label class="toggle-row" id="artifactsRow">
+              <input type="checkbox" id="toggleArtifacts" />
+              <span>Show dependency / build artifacts</span>
+            </label>
+            <label class="select-row" id="limitRow">
+              <span>Max nodes</span>
+              <select id="nodeLimit">
+                <option value="80">80</option>
+                <option value="180" selected>180</option>
+                <option value="350">350</option>
+              </select>
+            </label>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-header">
+            <h2>Legend &amp; Types</h2>
+          </div>
+          <div class="legend" id="legend"></div>
+        </section>
+      </aside>
+
+      <main class="stage">
+        <canvas id="graphCanvas"></canvas>
+
+        <div class="stage-hud-top">
+          <div class="hud-stats" id="graphStats">Loading graph…</div>
+          <div class="hud-hint" id="graphHint">
+            Double-click or scroll-zoom into a project to explore entities
+          </div>
+        </div>
+
+        <div class="stage-controls">
+          <button class="icon-btn" id="zoomInBtn" title="Zoom in">+</button>
+          <button class="icon-btn" id="zoomOutBtn" title="Zoom out">−</button>
+          <button class="icon-btn" id="fitBtn" title="Fit to view">⊡</button>
+          <button class="icon-btn" id="reheatBtn" title="Re-layout graph">↻</button>
+          <button
+            class="icon-btn hidden"
+            id="backToProjectsBtn"
+            title="Back to projects (Esc)"
+          >
+            ←
+          </button>
+        </div>
+
+        <div class="tooltip hidden" id="tooltip"></div>
+      </main>
+
+      <aside class="inspector" id="inspector">
+        <div class="panel-header">
+          <h2 id="inspectorTitle">Inspector</h2>
+          <button class="icon-btn small" id="clearSelectionBtn" title="Clear">
+            ×
+          </button>
+        </div>
+        <div class="inspector-body" id="inspectorBody">
+          <p class="muted">
+            Click any project, entity, file, or edge to inspect classifications,
+            relationships, and traceable evidence.
+          </p>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Add Project Modal -->
+    <div class="modal-backdrop hidden" id="addModal">
+      <div class="modal">
+        <div class="modal-header">
+          <h2>Add Project Root</h2>
+          <button class="icon-btn small" id="closeAddModal">×</button>
+        </div>
+        <div class="modal-body">
+          <label class="field">
+            <span>Directory path</span>
+            <div class="input-row">
+              <input
+                id="addPathInput"
+                type="text"
+                placeholder="/path/to/project"
+              />
+              <button class="btn" id="browseGoBtn" type="button">Browse</button>
+            </div>
+          </label>
+
+          <div class="browser-box">
+            <div class="browser-bar">
+              <button class="btn btn-sm" id="browseUpBtn" type="button">
+                ↑ Up
+              </button>
+              <span class="mono truncate" id="browseCurrent">—</span>
+            </div>
+            <div class="browser-list" id="browseList"></div>
+          </div>
+
+          <label class="toggle-row">
+            <input type="checkbox" id="addForceCheck" />
+            <span>Allow overlapping root (<code>--force</code>)</span>
+          </label>
+
+          <div class="error-banner hidden" id="addError"></div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn" id="cancelAddBtn" type="button">Cancel</button>
+          <button class="btn btn-primary" id="confirmAddBtn" type="button">
+            Add Project
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast -->
+    <div class="toast hidden" id="toast"></div>
+
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

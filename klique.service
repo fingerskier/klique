@@ -1,0 +1,14 @@
+[Unit]
+Description=Klique filesystem knowledge graph
+After=network.target
+
+[Service]
+Type=simple
+EnvironmentFile=-%h/.config/klique/env
+ExecStart=/usr/bin/node %h/src/klique/cli.js watch
+Restart=on-failure
+RestartSec=5
+UMask=0077
+
+[Install]
+WantedBy=default.target

@@ -13,14 +13,14 @@ import { delimiter, join, resolve } from 'node:path'
 import { homedir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 
-const MARKER = '# Installed by clique'
+const MARKER = '# Installed by klique'
 const quote = (s) => "'" + s.replace(/'/g, "'\\''") + "'"
 
 export function defaultBinDir() {
-  return resolve(process.env.CLIQUE_BIN_DIR || join(homedir(), '.local', 'bin'))
+  return resolve(process.env.KLIQUE_BIN_DIR || join(homedir(), '.local', 'bin'))
 }
 
-function isCliqueManaged(target, cliPath) {
+function isKliqueManaged(target, cliPath) {
   const st = lstatSync(target)
   if (st.isSymbolicLink()) {
     try {
@@ -49,7 +49,7 @@ export function install({
 } = {}) {
   const dir = resolve(binDir)
   mkdirSync(dir, { recursive: true })
-  const target = join(dir, 'clique')
+  const target = join(dir, 'klique')
   let exists = false
   try {
     lstatSync(target)
@@ -57,9 +57,9 @@ export function install({
   } catch (e) {
     if (e.code !== 'ENOENT') throw e
   }
-  if (exists && !force && !isCliqueManaged(target, cliPath))
+  if (exists && !force && !isKliqueManaged(target, cliPath))
     throw Error(
-      `Refusing to overwrite ${target} (not installed by clique; pass --force to replace)`,
+      `Refusing to overwrite ${target} (not installed by klique; pass --force to replace)`,
     )
   if (exists) unlinkSync(target)
   const script = [
@@ -87,7 +87,7 @@ export function install({
       onPath = true
       break
     }
-    const candidate = join(entry, 'clique')
+    const candidate = join(entry, 'klique')
     try {
       accessSync(candidate, constants.X_OK)
       if (!shadowedBy && resolveSafe(candidate) !== resolvedTarget)
@@ -109,16 +109,16 @@ export function uninstall({
   cliPath = realpathSync(fileURLToPath(new URL('./cli.js', import.meta.url))),
   force = false,
 } = {}) {
-  const target = join(resolve(binDir), 'clique')
+  const target = join(resolve(binDir), 'klique')
   try {
     lstatSync(target)
   } catch (e) {
     if (e.code === 'ENOENT') return { removed: false, path: target }
     throw e
   }
-  if (!force && !isCliqueManaged(target, cliPath))
+  if (!force && !isKliqueManaged(target, cliPath))
     throw Error(
-      `Refusing to remove ${target} (not installed by clique; pass --force to remove)`,
+      `Refusing to remove ${target} (not installed by klique; pass --force to remove)`,
     )
   unlinkSync(target)
   return { removed: true, path: target }

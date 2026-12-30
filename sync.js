@@ -6,18 +6,18 @@ import { infer } from './infer.js'
 export async function sync(g, url = process.env.TURSO_DATABASE_URL) {
   if (!url) throw Error('Set TURSO_DATABASE_URL first')
   if (g.get('remote') && g.get('remote') !== url)
-    throw Error('Use a separate CLIQUE_HOME for a different remote')
+    throw Error('Use a separate KLIQUE_HOME for a different remote')
   const client = createClient({ url, authToken: process.env.TURSO_AUTH_TOKEN })
   try {
     await client.execute(
-      'create table if not exists clique_v1(seq integer primary key autoincrement,id text unique,payload text)',
+      'create table if not exists klique_v1(seq integer primary key autoincrement,id text unique,payload text)',
     )
     g.set('remote', url)
     const batch = g.rows('select id from pending limit 32')
     if (batch.length) {
       await client.batch(
         batch.map(({ id }) => ({
-          sql: 'insert or replace into clique_v1(id,payload) values(?,?)',
+          sql: 'insert or replace into klique_v1(id,payload) values(?,?)',
           args: [id, JSON.stringify(g.snapshot(id))],
         })),
         'write',
@@ -27,7 +27,7 @@ export async function sync(g, url = process.env.TURSO_DATABASE_URL) {
       })
     }
     const { rows } = await client.execute({
-      sql: 'select seq,id,payload from clique_v1 where seq>? order by seq limit 32',
+      sql: 'select seq,id,payload from klique_v1 where seq>? order by seq limit 32',
       args: [Number(g.get('cursor') || 0)],
     })
     const mine = new Set(g.rows('select id from roots').map((r) => r.id))
