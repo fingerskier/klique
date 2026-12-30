@@ -1,0 +1,24 @@
+{
+  "name": "clique",
+  "version": "0.1.0",
+  "description": "Local-first filesystem knowledge graph and MCP server",
+  "scripts": {
+    "test": "node --test"
+  },
+  "license": "Apache-2.0",
+  "type": "module",
+  "dependencies": {
+    "@libsql/client": "^0.18.0",
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "chokidar": "^4.0.3",
+    "libsql": "^0.5.29",
+    "typescript": "^5.9.3",
+    "zod": "^4.6.7"
+  },
+  "bin": {
+    "clique": "cli.js"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
